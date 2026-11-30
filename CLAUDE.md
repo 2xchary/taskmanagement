@@ -10,7 +10,7 @@ Live at https://2xchary.github.io/taskmanagement/ (GitHub Pages, repo `2xchary/t
 3. Commit locally. Follow the attribution rule in the latest system reminder.
 4. Add an entry at the top of `src/lib/changelog.js` for user-facing releases and a line in `.claude/pending-changes.md`.
 5. **Push ONLY when Zach says "push now" or "push".** Never push on your own.
-6. Database changes are numbered SQL files in `supabase/` (latest: 055). Zach pastes them into the Supabase SQL Editor himself; always tell him which file to run.
+6. Database changes are numbered SQL files in `supabase/` (latest: 056). Zach pastes them into the Supabase SQL Editor himself; always tell him which file to run.
 
 ## Supabase data edits
 Small admin edits (study minutes, invite codes, prices) are done with the Supabase MCP `execute_sql` and `project_id: xrwkgqjetsgvezbgluvj`. If the MCP is not connected, give Zach the SQL to run. Check what is there before updating or deleting, and report the new totals afterwards.
