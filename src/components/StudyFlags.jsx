@@ -31,6 +31,7 @@ export function StudyFlagCard({ flag, onResolve }) {
           : flag.reason === 'long_day' ? <><b>{fmtMinutes(flag.claimed_minutes)}</b> of study on a single day (the server noticed).</>
             : <>Saved <b>{fmtMinutes(flag.claimed_minutes)}</b> from the count-up timer. They did not answer "Still studying?", and the clock was
               at <b>{fmtMinutes(flag.verified_minutes)}</b> when it asked.</>}
+        {flag.pressed && <> They did press "Still studying?" around then.</>}
         {!open && flag.final_minutes != null && <> Final: <b>{fmtMinutes(flag.final_minutes)}</b>.</>}
       </p>
       {open && (

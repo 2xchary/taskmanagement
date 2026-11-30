@@ -93,6 +93,9 @@ function studyCheckText(detail) {
   if (strike > 0 && protectedTime) {
     return { title: `Strike ${strike} of 3: warning`, body: `Your study clock ran for a long stretch (${fmtMin(claimed)}) and the admin checked it. It looked like it was left running, and they wanted ${asked > 0 ? 'to cut it to ' + fmtMin(asked) : 'to remove it'}. Because this is only strike ${strike}, you keep ${fmtMin(final)} of it. ${rule}` }
   }
+  if (strike > 0 && rq !== undefined && asked < final) {
+    return { title: `Strike ${strike}: study time changed`, body: `Your study clock ran for a long stretch (${fmtMin(claimed)}) and the admin wanted ${asked > 0 ? 'to cut it to ' + fmtMin(asked) : 'to remove it'}. You keep the ${fmtMin(final)} you confirmed with “Still studying?”. That is strike ${strike}. ${rule}` }
+  }
   if (strike > 0) {
     const t = how === 'void' ? `Your study clock ran for a long stretch (${fmtMin(claimed)}) and the admin removed it.` : `Your study clock ran for a long stretch (${fmtMin(claimed)}) and the admin changed it to ${fmtMin(final)}.`
     return { title: `Strike ${strike}: study time ${how === 'void' ? 'removed' : 'changed'}`, body: `${t} That is strike ${strike}. ${rule}` }

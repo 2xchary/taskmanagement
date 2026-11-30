@@ -213,7 +213,8 @@ alter table public.study_flags add column if not exists auto boolean not null de
 alter table public.study_flags drop constraint if exists study_flags_reason;
 alter table public.study_flags add constraint study_flags_reason check (reason in ('unanswered', 'burst', 'long_day'));
 
--- every "Still studying?" press, stamped by the server. Time someone confirmed this way is not flagged.
+-- every "Still studying?" press, stamped by the server. The admin sees it on server-found flags. It does not skip the
+-- check, because a press can be sent without a timer running.
 create table if not exists public.study_presses (
   user_id uuid not null references public.profiles (id) on delete cascade,
   pressed_at timestamptz not null default now(),
@@ -290,7 +291,6 @@ grant execute on function public.flag_study_check(uuid[], int, int) to authentic
 -- it never removes time by itself.
 --   burst:    6 hours or more of study saved within one real hour
 --   long_day: 10 hours or more on one day (checked once the day is over)
--- Anyone who pressed "Still studying?" around that time is left alone.
 -- Only rows saved after this file ran are looked at (older ones have no saved_at).
 create or replace function public.check_study_time()
 returns integer language plpgsql security definer set search_path = '' as $$
@@ -308,9 +308,7 @@ begin
       where s.user_id = r.user_id and s.saved_at >= r.saved_at and s.saved_at <= r.saved_at + interval '1 hour'
         and not exists (select 1 from public.study_flags f where f.user_id = s.user_id and s.id = any (f.session_ids));
     -- the newest row waits 15 minutes, so the app gets to report an unanswered clock first
-    if w.total >= 360 and w.last_saved < now() - interval '15 minutes' and r.id = any (w.ids)
-       and not exists (select 1 from public.study_presses p where p.user_id = r.user_id
-                       and p.pressed_at between r.saved_at - interval '12 hours' and w.last_saved) then
+    if w.total >= 360 and w.last_saved < now() - interval '15 minutes' and r.id = any (w.ids) then
       insert into public.study_flags (user_id, session_ids, claimed_minutes, verified_minutes, reason)
       values (r.user_id, w.ids, least(w.total, 720), 300, 'burst');
       made := made + 1;
@@ -318,16 +316,14 @@ begin
   end loop;
 
   for r in
-    select s.user_id, (s.created_at at time zone 'America/New_York')::date as day, array_agg(s.id) as ids, sum(s.minutes)::int as total
+    select s.user_id, array_agg(s.id) as ids, sum(s.minutes)::int as total
     from public.study_sessions s
     where s.saved_at > now() - interval '8 days'
       and (s.created_at at time zone 'America/New_York')::date < (now() at time zone 'America/New_York')::date
     group by s.user_id, (s.created_at at time zone 'America/New_York')::date
     having sum(s.minutes) >= 600
   loop
-    if not exists (select 1 from public.study_flags f where f.user_id = r.user_id and f.session_ids && r.ids)
-       and not exists (select 1 from public.study_presses p where p.user_id = r.user_id
-                       and (p.pressed_at at time zone 'America/New_York')::date = r.day) then
+    if not exists (select 1 from public.study_flags f where f.user_id = r.user_id and f.session_ids && r.ids) then
       insert into public.study_flags (user_id, session_ids, claimed_minutes, verified_minutes, reason)
       values (r.user_id, r.ids, least(r.total, 720), 600, 'long_day');
       made := made + 1;
@@ -350,7 +346,11 @@ begin
         'claimed_minutes', f.claimed_minutes, 'verified_minutes', f.verified_minutes, 'status', f.status,
         'final_minutes', f.final_minutes, 'created_at', f.created_at, 'resolved_at', f.resolved_at,
         'strike', f.strike, 'protected', f.protected, 'reason', f.reason, 'auto', f.auto,
-        'strikes', public.study_strikes(f.user_id, f.id)
+        'strikes', public.study_strikes(f.user_id, f.id),
+        'pressed', f.reason <> 'unanswered' and exists (
+          select 1 from public.study_presses sp,
+            (select min(ss.saved_at) as a, max(ss.saved_at) as b from public.study_sessions ss where ss.id = any (f.session_ids)) w
+          where sp.user_id = f.user_id and sp.pressed_at between w.a - interval '12 hours' and w.b)
       ) as j, case when f.status = 'open' then 0 else 1 end as o, f.created_at as c
       from public.study_flags f left join public.profiles p on p.id = f.user_id
       where f.status = 'open' or f.resolved_at > now() - interval '30 days'
