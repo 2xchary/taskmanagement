@@ -5,7 +5,7 @@ React 18 + Vite (no TypeScript). Backend: Supabase free tier (project ref `xrwkg
 Live at https://2xchary.github.io/taskmanagement/ (GitHub Pages, repo `2xchary/taskmanagement`, branch `main`).
 
 ## Standing workflow (do this for every change)
-0. **Every update gets its own branch** off the latest `main` (`feature/…`, `fix/…`, `chore/…`) and its own history note `docs/branches/<type>-<name>.md`. Read `docs/branches/README.md` first: it has the rules and the template. Never commit to `main` and never merge into it until Zach says everything is ready. Skills (below) are not in the repo and are never part of a branch.
+0. **Work on this week's branch** `week/YYYY-MM-DD` (the Monday), with its history note `docs/branches/week-YYYY-MM-DD.md`. Read `docs/branches/README.md` first. It goes to `main` at the end of the week. Never commit to `main` directly. Skills (below) are not in the repo and are never part of a branch.
 1. Implement the change.
 2. Test it in the fake-backend preview: `npm run dev:phone` (port 5176; `.claude/launch.json` config `phone`). The login is pre-filled (preview@lock-in.test / lockin-preview). Skip the welcome tour with "Skip tour".
 3. Commit locally on the branch, and keep its history note current in the same commits. Follow the attribution rule in the latest system reminder.

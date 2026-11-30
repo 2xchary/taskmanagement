@@ -1,6 +1,6 @@
 # Branch history
 
-Every update to LOCK IN lives on its own branch and gets its own history file here, so any chat (or person) can read what was done and why. Nothing goes to `main` until Zach says everything is ready.
+LOCK IN is worked on one branch per week, with a history file here, so any chat (or person) can read what was done and why. The week goes to `main` at its end, when Zach says so.
 
 ## How to read the history
 - All branches: `git branch -a`
@@ -8,12 +8,11 @@ Every update to LOCK IN lives on its own branch and gets its own history file he
 - Its history note: `git show <branch>:docs/branches/<branch-with-dashes>.md`
 - Every note at once: `git log --all --name-only --format= -- docs/branches | sort -u`
 
-## Rules for each new update
-1. Start from the latest `main`: `git switch main` then `git switch -c <type>/<short-name>`.
-   Types: `feature/`, `fix/`, `chore/`. Example: `feature/shop-themes`.
-2. Create `docs/branches/<type>-<short-name>.md` (slash becomes a dash) from the template below and keep it current while you work. Update it in the same commits as the code.
+## Rules
+1. Use this week's branch `week/YYYY-MM-DD` (the Monday). If it does not exist yet, start it from the latest `main`: `git switch main` then `git switch -c week/YYYY-MM-DD`. If last week has not been merged, ask Zach first.
+2. Create `docs/branches/week-YYYY-MM-DD.md` (slash becomes a dash) from the template below and keep it current while you work. Update it in the same commits as the code.
 3. Commit small and often on the branch, with plain messages.
-4. Do not merge to `main`, and do not push, until Zach says so. If a branch depends on another unmerged branch, say so under "Depends on".
+4. At the end of the week, remind Zach and list the SQL files he must run. Do not merge to `main`, and do not push, until Zach says so. He can ask for an urgent fix to go out earlier.
 5. When Zach says merge, set the Status to `merged`, then merge into `main`. Skills such as `/createcode` and `/lockin-announcement` live in `~/.claude/skills`, not in this repo, so they are never part of a branch.
 
 ## Template
