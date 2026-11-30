@@ -39,7 +39,7 @@ export function StudyFlagCard({ flag, onResolve }) {
           {flag.strikes > 0 ? `${flag.strikes} strike${flag.strikes === 1 ? '' : 's'} this month. ` : 'No strikes this month. '}
           {(flag.strikes ?? 0) + 1 <= 2
             ? `Cutting this is strike ${(flag.strikes ?? 0) + 1}, a warning: they still keep ${fmtMinutes(flag.verified_minutes)} (the confirmed time) even if you void it.`
-            : `Cutting this is strike ${(flag.strikes ?? 0) + 1}: your decision applies${(flag.reason ?? 'unanswered') === 'unanswered' && flag.verified_minutes > 300 ? `, but they keep the ${fmtMinutes(flag.verified_minutes - 300)} they confirmed` : ' in full'}.`}
+            : `Cutting this is strike ${(flag.strikes ?? 0) + 1}: your decision applies in full.`}
         </p>
       )}
       {!open && flag.strike > 0 && <p className="small muted">Strike {flag.strike}{flag.protected ? ` (warning: ${fmtMinutes(flag.final_minutes)} protected)` : ''}{flag.auto ? ': removed automatically' : ''}.</p>}

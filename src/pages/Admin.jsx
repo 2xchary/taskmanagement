@@ -172,7 +172,7 @@ export default function Admin() {
 
       {tab === 'study' && (
         <section className="stack">
-          <p className="muted small">Lands here: a count-up clock nobody answered “Still studying?” for, 6 hours or more saved within one hour, or 10 hours or more in a day. Keep it, change it, or void it. Cutting is a strike. Strikes reset on the 1st. After 3 strikes a forgotten clock is removed automatically. Time confirmed with “Still studying?” always counts.</p>
+          <p className="muted small">Lands here: a count-up clock nobody answered “Still studying?” for, 6 hours or more saved within one hour, or 10 hours or more in a day. Keep it, change it, or void it. Cutting is a strike. Strikes reset on the 1st. After 3 strikes a forgotten clock is removed automatically. Automatic removal keeps time confirmed with “Still studying?”.</p>
           {data.flags.length === 0 && <p className="muted">Nothing to check. All clear.</p>}
           {data.flags.map(f => <StudyFlagCard key={f.id} flag={f} onResolve={resolveFlag} />)}
         </section>

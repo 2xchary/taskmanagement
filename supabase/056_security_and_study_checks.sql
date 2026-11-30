@@ -387,8 +387,6 @@ begin
       final := least(f.claimed_minutes, greatest(req, f.verified_minutes));
       prot := final > req;
     end if;
-    -- time confirmed by pressing "Still studying?" counts at every strike (verified is that time plus 5 hours)
-    if f.reason = 'unanswered' then final := greatest(final, least(f.claimed_minutes, f.verified_minutes - 300)); end if;
   end if;
 
   -- apply it to the saved sessions

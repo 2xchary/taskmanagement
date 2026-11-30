@@ -299,8 +299,7 @@ const rpcs = {
     const prior = fakeStrikes(f.user_id, f.id)
     const strike = req < f.claimed_minutes ? prior + 1 : 0
     const prot = strike > 0 && strike <= 2 && f.verified_minutes > req
-    const pressed = strike > 0 && (f.reason ?? 'unanswered') === 'unanswered' ? Math.min(f.claimed_minutes, f.verified_minutes - 300) : 0
-    const final = Math.max(prot ? Math.min(f.claimed_minutes, f.verified_minutes) : req, pressed)
+    const final = prot ? Math.min(f.claimed_minutes, f.verified_minutes) : req
     let left = final
     for (const s of db.study_sessions.filter(x => f.session_ids.includes(x.id)).sort((a, b) => a.created_at.localeCompare(b.created_at))) {
       const part = Math.min(s.minutes, left); s.minutes = part; left -= part
