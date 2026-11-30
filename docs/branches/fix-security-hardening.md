@@ -12,12 +12,13 @@ Fix the security findings, add checks for faked study time, and a monthly strike
 - Study time: server-stamped arrival time, 3 day backdate window, 12 h per 24 real hours and per day, members can not delete rows.
 - Shop purchases and study buddy matching lock before they check.
 - Balance and posting status of others hidden; signed-out visitors lose access to some member functions.
-- Strikes reset on the 1st (New York). 1 and 2 are warnings, 3rd cut in full, after that a forgotten clock is voided automatically.
+- Strikes reset on the 1st (New York). 1 and 2 are warnings, 3rd is the admin's full call; after 3 a forgotten clock is removed automatically until the month ends. Pressed time is always kept.
+- "Still studying?" presses are stamped by the server (still_studying); those people are not flagged.
 - Server check flags 6 h+ saved within one hour or 10 h+ in a day. It runs when the admin opens Study checks.
 - canvas-feed stops downloading after 2 MB (not deployed).
 
 ## Decisions and why
-- "After strike 3" read literally (`prior >= 3` in flag_study_check and the fake backend).
+- Zach confirmed: automatic only after strike 3 (`prior >= 3`), resets monthly; confirmed time counts.
 - The server check only flags, never removes: it is a guess and could catch an honest long clock.
 
 ## Tested

@@ -5,7 +5,7 @@ export const CHANGELOG = [
   {
     version: '2.60', date: '2026-11-30', title: 'Fairer study time, and safety fixes',
     points: [
-      'Strikes now reset on the 1st of each month. Strikes 1 and 2 are warnings, the 3rd is cut in full, and after 3 a forgotten timer is removed automatically.',
+      'Strikes now reset on the 1st of each month. Strikes 1 and 2 are warnings. After 3 strikes, a forgotten timer is removed automatically for the rest of that month. Time you confirmed by pressing "Still studying?" still counts.',
       'Unusually large amounts of study time are now checked, and study time can only be dated up to 3 days back.',
       'Safety fixes for pictures, the Shop and profiles.',
     ],

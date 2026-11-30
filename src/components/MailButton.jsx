@@ -86,9 +86,9 @@ const fmtMin = m => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? 
 function studyCheckText(detail) {
   const [how, c, f, st, pr, rq, au] = String(detail ?? '').split('|')
   const claimed = Number(c) || 0, final = Number(f) || 0, strike = Number(st) || 0, protectedTime = pr === '1', asked = Number(rq) || 0
-  const rule = 'Strikes reset on the 1st of each month. After 3 strikes, a forgotten timer is removed automatically, so please stop your timer when you are done.'
+  const rule = 'Strikes reset on the 1st of each month. After 3 strikes, a forgotten timer is removed automatically (time you confirmed with “Still studying?” still counts), so please stop your timer when you are done.'
   if (au === '1') {
-    return { title: 'Study time removed automatically', body: `Your count-up timer was left running (${fmtMin(claimed)}) and you already have 3 strikes this month, so that time was removed. ${rule}` }
+    return { title: 'Study time removed automatically', body: `Your count-up timer was left running (${fmtMin(claimed)}) and you already had 3 strikes this month, so ${final > 0 ? `only the ${fmtMin(final)} you confirmed was kept` : 'that time was removed'}. ${rule}` }
   }
   if (strike > 0 && protectedTime) {
     return { title: `Strike ${strike} of 3: warning`, body: `Your study clock ran for a long stretch (${fmtMin(claimed)}) and the admin checked it. It looked like it was left running, and they wanted ${asked > 0 ? 'to cut it to ' + fmtMin(asked) : 'to remove it'}. Because this is only strike ${strike}, you keep ${fmtMin(final)} of it. ${rule}` }

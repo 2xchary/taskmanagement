@@ -213,6 +213,27 @@ alter table public.study_flags add column if not exists auto boolean not null de
 alter table public.study_flags drop constraint if exists study_flags_reason;
 alter table public.study_flags add constraint study_flags_reason check (reason in ('unanswered', 'burst', 'long_day'));
 
+-- every "Still studying?" press, stamped by the server. Time someone confirmed this way is not flagged.
+create table if not exists public.study_presses (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  pressed_at timestamptz not null default now(),
+  primary key (user_id, pressed_at)
+);
+alter table public.study_presses enable row level security;      -- no policies: only the functions below use it
+revoke all on public.study_presses from anon, authenticated;
+
+create or replace function public.still_studying()
+returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  delete from public.study_presses where user_id = me and pressed_at < now() - interval '40 days';
+  if exists (select 1 from public.study_presses where user_id = me and pressed_at > now() - interval '10 minutes') then return; end if;
+  insert into public.study_presses (user_id) values (me);
+end $$;
+revoke execute on function public.still_studying() from public, anon;
+grant execute on function public.still_studying() to authenticated;
+
 -- strikes this calendar month (New York time): they reset on the 1st
 create or replace function public.study_strikes(uid uuid, skip uuid default null)
 returns integer language sql stable security definer set search_path = '' as $$
@@ -222,12 +243,13 @@ returns integer language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.study_strikes(uuid, uuid) from public, anon, authenticated;
 
--- The app calls this after it saved time nobody confirmed. With 3 strikes already this month the time is removed at once;
--- otherwise the admin decides. Returns 'review', 'voided' or null (nothing to do).
+-- The app calls this after it saved time nobody confirmed. Strikes 1 to 3 are the admin's call. After strike 3, for the
+-- rest of the month, it is removed at once, except what the person confirmed by pressing "Still studying?" (verified is that time plus
+-- the 5 hours before the question). Returns 'review', 'voided' (removed automatically) or null (nothing to do).
 drop function if exists public.flag_study_check(uuid[], int, int);
 create function public.flag_study_check(ids uuid[], claimed int, verified int)
 returns text language plpgsql security definer set search_path = '' as $$
-declare me uuid := auth.uid(); real_ids uuid[]; total int; prior int;
+declare me uuid := auth.uid(); real_ids uuid[]; total int; prior int; keep int; remaining int; r record; part int;
 begin
   if me is null then raise exception 'Sign in first'; end if;
   perform pg_advisory_xact_lock(hashtext('flag:' || me::text));
@@ -240,12 +262,20 @@ begin
 
   prior := public.study_strikes(me);
   if prior >= 3 then
-    delete from public.study_sessions where id = any (real_ids);
+    keep := greatest(0, least(coalesce(verified, 0), total) - 300);
+    remaining := keep;
+    for r in select ss.id, ss.minutes from public.study_sessions ss where ss.id = any (real_ids) order by ss.created_at, ss.id loop
+      part := least(r.minutes, remaining);
+      if part <= 0 then delete from public.study_sessions where id = r.id;
+      else update public.study_sessions set minutes = part where id = r.id; end if;
+      remaining := remaining - part;
+    end loop;
     insert into public.study_flags (user_id, session_ids, claimed_minutes, verified_minutes, status, final_minutes, resolved_at, strike, auto)
-    values (me, real_ids, total, greatest(0, least(coalesce(verified, 0), total)), 'voided', 0, now(), prior + 1, true);
+    values (me, real_ids, total, greatest(0, least(coalesce(verified, 0), total)), case when keep = 0 then 'voided' else 'adjusted' end, keep, now(), prior + 1, true);
     -- outcome | saved | final | strike number | protected | what was asked | automatic
     insert into public.notifications (user_id, actor_id, kind, detail)
-    values (me, null, 'study_check', 'void|' || total || '|0|' || (prior + 1) || '|0|0|1');
+    values (me, null, 'study_check',
+      case when keep = 0 then 'void' else 'adjust' end || '|' || total || '|' || keep || '|' || (prior + 1) || '|0|0|1');
     return 'voided';
   end if;
 
@@ -260,6 +290,7 @@ grant execute on function public.flag_study_check(uuid[], int, int) to authentic
 -- it never removes time by itself.
 --   burst:    6 hours or more of study saved within one real hour
 --   long_day: 10 hours or more on one day (checked once the day is over)
+-- Anyone who pressed "Still studying?" around that time is left alone.
 -- Only rows saved after this file ran are looked at (older ones have no saved_at).
 create or replace function public.check_study_time()
 returns integer language plpgsql security definer set search_path = '' as $$
@@ -277,7 +308,9 @@ begin
       where s.user_id = r.user_id and s.saved_at >= r.saved_at and s.saved_at <= r.saved_at + interval '1 hour'
         and not exists (select 1 from public.study_flags f where f.user_id = s.user_id and s.id = any (f.session_ids));
     -- the newest row waits 15 minutes, so the app gets to report an unanswered clock first
-    if w.total >= 360 and w.last_saved < now() - interval '15 minutes' and r.id = any (w.ids) then
+    if w.total >= 360 and w.last_saved < now() - interval '15 minutes' and r.id = any (w.ids)
+       and not exists (select 1 from public.study_presses p where p.user_id = r.user_id
+                       and p.pressed_at between r.saved_at - interval '12 hours' and w.last_saved) then
       insert into public.study_flags (user_id, session_ids, claimed_minutes, verified_minutes, reason)
       values (r.user_id, w.ids, least(w.total, 720), 300, 'burst');
       made := made + 1;
@@ -285,14 +318,16 @@ begin
   end loop;
 
   for r in
-    select s.user_id, array_agg(s.id) as ids, sum(s.minutes)::int as total
+    select s.user_id, (s.created_at at time zone 'America/New_York')::date as day, array_agg(s.id) as ids, sum(s.minutes)::int as total
     from public.study_sessions s
     where s.saved_at > now() - interval '8 days'
       and (s.created_at at time zone 'America/New_York')::date < (now() at time zone 'America/New_York')::date
     group by s.user_id, (s.created_at at time zone 'America/New_York')::date
     having sum(s.minutes) >= 600
   loop
-    if not exists (select 1 from public.study_flags f where f.user_id = r.user_id and f.session_ids && r.ids) then
+    if not exists (select 1 from public.study_flags f where f.user_id = r.user_id and f.session_ids && r.ids)
+       and not exists (select 1 from public.study_presses p where p.user_id = r.user_id
+                       and (p.pressed_at at time zone 'America/New_York')::date = r.day) then
       insert into public.study_flags (user_id, session_ids, claimed_minutes, verified_minutes, reason)
       values (r.user_id, r.ids, least(r.total, 720), 600, 'long_day');
       made := made + 1;
@@ -352,6 +387,8 @@ begin
       final := least(f.claimed_minutes, greatest(req, f.verified_minutes));
       prot := final > req;
     end if;
+    -- time confirmed by pressing "Still studying?" counts at every strike (verified is that time plus 5 hours)
+    if f.reason = 'unanswered' then final := greatest(final, least(f.claimed_minutes, f.verified_minutes - 300)); end if;
   end if;
 
   -- apply it to the saved sessions

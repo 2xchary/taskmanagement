@@ -222,7 +222,7 @@ export function PomodoroProvider({ children }) {
       if (ids) {
         const result = await flagStudy(ids, Math.min(minutes, MAX_DAY_MIN), s.verifiedMs + STILL_AFTER_MS)
         toast(result === 'voided'
-          ? 'Nobody answered "Still studying?" and you have 3 strikes this month, so that time was removed.'
+          ? 'Nobody answered "Still studying?" and you already have 3 strikes this month, so time you had not confirmed was removed.'
           : `Nobody answered "Still studying?", so ${Math.min(minutes, MAX_DAY_MIN)} min were saved and sent to the admin to review.`, 'info')
       } else {
         store({ day: s.day, accMs: capped, startedAt: null, verifiedMs: capped })      // could not save: keep the time, stopped
@@ -301,6 +301,8 @@ export function PomodoroProvider({ children }) {
     const s = cuRef.current
     store({ ...s, verifiedMs: cuTotalAt(s, t), askedAt: null })
     setNow(t)
+    // note the press on the server, so confirmed time is not flagged. Quiet if the database has not been given 056 yet.
+    supabase.rpc('still_studying').then(() => {}, () => {})
   }
   // "I stopped a while ago": count only up to the moment it asked, and pause.
   function stillStopped() {

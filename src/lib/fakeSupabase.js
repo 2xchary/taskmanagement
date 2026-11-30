@@ -277,13 +277,18 @@ const rpcs = {
     const flag = { id: uid(), user_id: ME, session_ids: rows.map(s => s.id), claimed_minutes: total, verified_minutes: Math.min(total, args?.verified ?? 0), status: 'open', final_minutes: null, created_at: new Date().toISOString(), resolved_at: null, reason: 'unanswered', strike: 0 }
     ;(db.study_flags ??= []).push(flag)
     if (prior >= 3) {
-      db.study_sessions = db.study_sessions.filter(s => !flag.session_ids.includes(s.id))
-      Object.assign(flag, { status: 'voided', final_minutes: 0, resolved_at: new Date().toISOString(), strike: prior + 1, auto: true })
-      db.notifications.unshift({ id: 'sc-' + Date.now(), user_id: ME, actor_id: null, kind: 'study_check', post_id: null, detail: `void|${total}|0|${prior + 1}|0|0|1`, read: false, created_at: new Date().toISOString() })
+      const keep = Math.max(0, Math.min(args?.verified ?? 0, total) - 300)
+      let remaining = keep
+      for (const row of rows) { const part = Math.min(row.minutes, remaining); row.minutes = part; remaining -= part }
+      db.study_sessions = db.study_sessions.filter(s => !flag.session_ids.includes(s.id) || s.minutes > 0)
+      const how = keep ? 'adjust' : 'void'
+      Object.assign(flag, { status: keep ? 'adjusted' : 'voided', final_minutes: keep, resolved_at: new Date().toISOString(), strike: prior + 1, auto: true })
+      db.notifications.unshift({ id: 'sc-' + Date.now(), user_id: ME, actor_id: null, kind: 'study_check', post_id: null, detail: `${how}|${total}|${keep}|${prior + 1}|0|0|1`, read: false, created_at: new Date().toISOString() })
     }
     save()
     return prior >= 3 ? 'voided' : 'review'
   },
+  still_studying: () => { (db.study_presses ??= []).push({ user_id: ME, pressed_at: new Date().toISOString() }); save(); return null },
   admin_study_flags: () => (db.study_flags ?? []).map(f => ({ ...f, strikes: fakeStrikes(f.user_id, f.id), person: db.profiles.find(p => p.id === f.user_id)?.display_name ?? 'Someone', username: null }))
     .sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.created_at.localeCompare(a.created_at)),
   admin_resolve_study_flag: args => {
@@ -294,7 +299,8 @@ const rpcs = {
     const prior = fakeStrikes(f.user_id, f.id)
     const strike = req < f.claimed_minutes ? prior + 1 : 0
     const prot = strike > 0 && strike <= 2 && f.verified_minutes > req
-    const final = prot ? Math.min(f.claimed_minutes, f.verified_minutes) : req
+    const pressed = strike > 0 && (f.reason ?? 'unanswered') === 'unanswered' ? Math.min(f.claimed_minutes, f.verified_minutes - 300) : 0
+    const final = Math.max(prot ? Math.min(f.claimed_minutes, f.verified_minutes) : req, pressed)
     let left = final
     for (const s of db.study_sessions.filter(x => f.session_ids.includes(x.id)).sort((a, b) => a.created_at.localeCompare(b.created_at))) {
       const part = Math.min(s.minutes, left); s.minutes = part; left -= part
