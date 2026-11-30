@@ -25,7 +25,7 @@ Small admin edits (study minutes, invite codes, prices) are done with the Supaba
 - Style packs are `THEMES` entries with `style:true` in `src/lib/theme.jsx`, with CSS blocks in `src/styles.css`.
 
 ## Skills (in ~/.claude/skills)
-`/createcode <time>` makes a temporary invite code (answers in EST/EDT with a WhatsApp message), `/lockin-announcement`, `/idea`, `/disconnect`.
+`/createcode <time>` makes a temporary invite code (answers in EST/EDT with a WhatsApp message), `/lockin-announcement`, `/idea`.
 
 ## Keep replies short and plain
 Zach gives short requests, often with screenshots. Do it, test it, say what changed and what he must do next.
