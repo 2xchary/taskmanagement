@@ -1,5 +1,5 @@
 # fix/security-hardening
-- Status: ready for review
+- Status: merged to main 2026-11-30
 - Started: 2026-11-30
 - Depends on: none
 - Database: supabase/056_security_and_study_checks.sql (after 055)

@@ -1,6 +1,6 @@
 # chore/branch-workflow
 
-- Status: ready for review
+- Status: merged to main 2026-11-30
 - Started: 2026-11-24
 - Depends on: none
 - Database: none
