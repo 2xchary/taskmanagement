@@ -27,19 +27,21 @@ export function StudyFlagCard({ flag, onResolve }) {
         <span className={'status-pill ' + (open ? 'muted' : 'active')}>{open ? 'needs a decision' : STATUS_TEXT[flag.status] ?? flag.status}</span>
       </div>
       <p className="small">
-        Saved <b>{fmtMinutes(flag.claimed_minutes)}</b> from the count-up timer. They did not answer "Still studying?", and the clock was
-        at <b>{fmtMinutes(flag.verified_minutes)}</b> when it asked.
+        {flag.reason === 'burst' ? <><b>{fmtMinutes(flag.claimed_minutes)}</b> of study was saved within one hour (the server noticed).</>
+          : flag.reason === 'long_day' ? <><b>{fmtMinutes(flag.claimed_minutes)}</b> of study on a single day (the server noticed).</>
+            : <>Saved <b>{fmtMinutes(flag.claimed_minutes)}</b> from the count-up timer. They did not answer "Still studying?", and the clock was
+              at <b>{fmtMinutes(flag.verified_minutes)}</b> when it asked.</>}
         {!open && flag.final_minutes != null && <> Final: <b>{fmtMinutes(flag.final_minutes)}</b>.</>}
       </p>
       {open && (
         <p className="small muted">
-          {flag.strikes > 0 ? `${flag.strikes} strike${flag.strikes === 1 ? '' : 's'} in the last 30 days. ` : 'No strikes in the last 30 days. '}
+          {flag.strikes > 0 ? `${flag.strikes} strike${flag.strikes === 1 ? '' : 's'} this month. ` : 'No strikes this month. '}
           {(flag.strikes ?? 0) + 1 <= 2
             ? `Cutting this is strike ${(flag.strikes ?? 0) + 1}, a warning: they still keep ${fmtMinutes(flag.verified_minutes)} (the confirmed time) even if you void it.`
             : `Cutting this is strike ${(flag.strikes ?? 0) + 1}: your decision applies in full.`}
         </p>
       )}
-      {!open && flag.strike > 0 && <p className="small muted">Strike {flag.strike}{flag.protected ? ` (warning: ${fmtMinutes(flag.final_minutes)} protected)` : ''}.</p>}
+      {!open && flag.strike > 0 && <p className="small muted">Strike {flag.strike}{flag.protected ? ` (warning: ${fmtMinutes(flag.final_minutes)} protected)` : ''}{flag.auto ? ': voided automatically' : ''}.</p>}
       {open && (
         <div className="study-flag-actions">
           <button type="button" disabled={busy} onClick={() => run('keep')} title="Leave the time exactly as saved">Keep it ({fmtMinutes(flag.claimed_minutes)})</button>
@@ -84,7 +86,7 @@ export default function StudyFlagAlert() {
       play('notification')
       toast(`⚠ ${open.length} study session${open.length === 1 ? '' : 's'} need${open.length === 1 ? 's' : ''} your decision`, 'reminder', { silent: true })
       if (document.visibilityState === 'hidden' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        systemNotify('LOCK IN: study time to review', `${open[0].person ?? 'Someone'} did not answer "Still studying?"`)
+        systemNotify('LOCK IN: study time to review', `${open[0].person ?? 'Someone'} has study time that needs a look`)
       }
       setReviewing(true)
     }
@@ -117,7 +119,7 @@ export default function StudyFlagAlert() {
       </button>
       {reviewing && (
         <PickerModal title="Study time to review" onClose={() => setReviewing(false)}
-          hint="Each of these ran 5 hours on the count-up timer and nobody answered “Still studying?”. The time is already saved. Choose what to do with it.">
+          hint="Study time that may not be real: a clock nobody answered, or an unusual amount at once. The time is already saved. Choose what to do with it.">
           <div className="stack">
             {open.map(f => <StudyFlagCard key={f.id} flag={f} onResolve={resolve} />)}
           </div>

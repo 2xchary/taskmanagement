@@ -50,6 +50,12 @@ function freshDb() {
   }
 }
 
+// strikes this calendar month (the real server uses New York time)
+function fakeStrikes(userId, skip) {
+  const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+  return (db.study_flags ?? []).filter(x => x.user_id === userId && x.strike > 0 && x.id !== skip && x.resolved_at >= start).length
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(KEY)
@@ -266,17 +272,26 @@ const rpcs = {
   flag_study_check: args => {
     const rows = db.study_sessions.filter(s => (args?.ids ?? []).includes(s.id))
     const total = rows.reduce((n, s) => n + s.minutes, 0)
-    if (total) { (db.study_flags ??= []).push({ id: uid(), user_id: ME, session_ids: rows.map(s => s.id), claimed_minutes: total, verified_minutes: Math.min(total, args?.verified ?? 0), status: 'open', final_minutes: null, created_at: new Date().toISOString(), resolved_at: null }); save() }
-    return null
+    if (!total) return null
+    const prior = fakeStrikes(ME)
+    const flag = { id: uid(), user_id: ME, session_ids: rows.map(s => s.id), claimed_minutes: total, verified_minutes: Math.min(total, args?.verified ?? 0), status: 'open', final_minutes: null, created_at: new Date().toISOString(), resolved_at: null, reason: 'unanswered', strike: 0 }
+    ;(db.study_flags ??= []).push(flag)
+    if (prior >= 3) {
+      db.study_sessions = db.study_sessions.filter(s => !flag.session_ids.includes(s.id))
+      Object.assign(flag, { status: 'voided', final_minutes: 0, resolved_at: new Date().toISOString(), strike: prior + 1, auto: true })
+      db.notifications.unshift({ id: 'sc-' + Date.now(), user_id: ME, actor_id: null, kind: 'study_check', post_id: null, detail: `void|${total}|0|${prior + 1}|0|0|1`, read: false, created_at: new Date().toISOString() })
+    }
+    save()
+    return prior >= 3 ? 'voided' : 'review'
   },
-  admin_study_flags: () => (db.study_flags ?? []).map(f => ({ ...f, person: db.profiles.find(p => p.id === f.user_id)?.display_name ?? 'Someone', username: null }))
+  admin_study_flags: () => (db.study_flags ?? []).map(f => ({ ...f, strikes: fakeStrikes(f.user_id, f.id), person: db.profiles.find(p => p.id === f.user_id)?.display_name ?? 'Someone', username: null }))
     .sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || b.created_at.localeCompare(a.created_at)),
   admin_resolve_study_flag: args => {
     const f = (db.study_flags ?? []).find(x => x.id === args?.fid)
     if (!f || f.status !== 'open') return null
     const req = args.how === 'keep' ? f.claimed_minutes : args.how === 'void' ? 0 : Math.max(0, args.true_minutes ?? 0)
     // strikes: cutting time is a strike; the first two protect the confirmed time
-    const prior = (db.study_flags ?? []).filter(x => x.user_id === f.user_id && x.strike > 0 && x.id !== f.id).length
+    const prior = fakeStrikes(f.user_id, f.id)
     const strike = req < f.claimed_minutes ? prior + 1 : 0
     const prot = strike > 0 && strike <= 2 && f.verified_minutes > req
     const final = prot ? Math.min(f.claimed_minutes, f.verified_minutes) : req

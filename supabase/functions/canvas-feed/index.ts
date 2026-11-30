@@ -25,6 +25,23 @@ function feedOk(raw: string) {
 const unfold = (s: string) => s.replace(/\r?\n[ \t]/g, '')
 const unescapeText = (s: string) => s.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1')
 
+// read at most `max` bytes, then stop downloading
+async function readCapped(res: Response, max: number) {
+  const reader = res.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = '', size = 0
+  while (size < max) {
+    const { done, value } = await reader.read()
+    if (done) break
+    const part = value.subarray(0, max - size)
+    size += part.length
+    text += decoder.decode(part, { stream: true })
+  }
+  await reader.cancel().catch(() => {})
+  return text + decoder.decode()
+}
+
 function parseDate(v: string) {
   const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
   if (!m) return null
@@ -103,7 +120,7 @@ Deno.serve(async req => {
       res = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(12000), headers: { 'User-Agent': 'LOCK-IN' } })
     }
     if (!res.ok) return json({ error: `${name} answered ${res.status}. The link may have changed.` }, 502)
-    const assignments = parseIcs((await res.text()).slice(0, 2_000_000), provider)
+    const assignments = parseIcs(await readCapped(res, 2_000_000), provider)
       .sort((a, b) => String(a.due).localeCompare(String(b.due)))
     return json({ assignments, connected: true, provider })
   } catch {

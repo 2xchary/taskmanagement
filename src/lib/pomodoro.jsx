@@ -104,9 +104,13 @@ export function PomodoroProvider({ children }) {
   }
 
   // Tell the admin about time that nobody confirmed. Quiet if the database has not been given 052 yet.
+  // Returns 'voided' when the strike rule removed the time at once (056).
   async function flagStudy(ids, claimed, verifiedMs) {
     if (!ids?.length) return
-    try { await supabase.rpc('flag_study_check', { ids, claimed, verified: Math.min(claimed, Math.floor(verifiedMs / 60000)) }) } catch { /* not set up yet: the time is still saved */ }
+    try {
+      const { data } = await supabase.rpc('flag_study_check', { ids, claimed, verified: Math.min(claimed, Math.floor(verifiedMs / 60000)) })
+      return data
+    } catch { /* not set up yet: the time is still saved */ }
   }
 
   async function log(minutes) {
@@ -216,8 +220,10 @@ export function PomodoroProvider({ children }) {
       store({ day: s.day, accMs: capped - minutes * 60000, startedAt: null, askedAt: null })
       const ids = await logMinutes(minutes)
       if (ids) {
-        await flagStudy(ids, Math.min(minutes, MAX_DAY_MIN), s.verifiedMs + STILL_AFTER_MS)
-        toast(`Nobody answered "Still studying?", so ${Math.min(minutes, MAX_DAY_MIN)} min were saved and sent to the admin to review.`, 'info')
+        const result = await flagStudy(ids, Math.min(minutes, MAX_DAY_MIN), s.verifiedMs + STILL_AFTER_MS)
+        toast(result === 'voided'
+          ? 'Nobody answered "Still studying?" and you have 3 strikes this month, so that time was removed.'
+          : `Nobody answered "Still studying?", so ${Math.min(minutes, MAX_DAY_MIN)} min were saved and sent to the admin to review.`, 'info')
       } else {
         store({ day: s.day, accMs: capped, startedAt: null, verifiedMs: capped })      // could not save: keep the time, stopped
       }

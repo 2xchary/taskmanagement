@@ -3,6 +3,14 @@
 // { version, date: 'YYYY-MM-DD', title, points: [short bullet, ...] }
 export const CHANGELOG = [
   {
+    version: '2.60', date: '2026-11-30', title: 'Fairer study time, and safety fixes',
+    points: [
+      'Strikes now reset on the 1st of each month. Strikes 1 and 2 are warnings, the 3rd is cut in full, and after 3 a forgotten timer is removed automatically.',
+      'Unusually large amounts of study time are now checked, and study time can only be dated up to 3 days back.',
+      'Safety fixes for pictures, the Shop and profiles.',
+    ],
+  },
+  {
     version: '2.59', date: '2026-11-13', title: 'Strikes for forgotten timers',
     points: [
       'If a count-up timer is left running and the admin cuts or removes the time, that is a strike. Strikes 1 and 2 are warnings: the time up to your last check-in plus 5 hours is kept. From the third strike (strikes last 30 days) the full cut applies, so remember to stop your timer.',
