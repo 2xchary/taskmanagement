@@ -10,8 +10,8 @@ Live at https://2xchary.github.io/taskmanagement/ (GitHub Pages, repo `2xchary/t
 2. Test it in the fake-backend preview: `npm run dev:phone` (port 5176; `.claude/launch.json` config `phone`). The login is pre-filled (preview@lock-in.test / lockin-preview). Skip the welcome tour with "Skip tour".
 3. Commit locally on the branch, and keep its history note current in the same commits. Follow the attribution rule in the latest system reminder.
 4. Add an entry at the top of `src/lib/changelog.js` for user-facing releases and a line in `.claude/pending-changes.md`.
-5. **Push (branches included) and merge to `main` ONLY when Zach says so ("push now", "push", "merge").** Never on your own.
-6. Database changes are numbered SQL files in `supabase/` (latest: 055). Zach pastes them into the Supabase SQL Editor himself; always tell him which file to run.
+5. **Push (branches included) and merge to `main` ONLY when Zach says so ("push now", "push", "merge").** Never on your own. Urgent security fixes can go to `main` early when he says so; features wait for the week's end.
+6. Database changes are numbered SQL files in `supabase/` (latest: 056). Zach pastes them into the Supabase SQL Editor himself; always tell him which file to run.
 
 ## Supabase data edits
 Small admin edits (study minutes, invite codes, prices) are done with the Supabase MCP `execute_sql` and `project_id: xrwkgqjetsgvezbgluvj`. If the MCP is not connected, give Zach the SQL to run. Check what is there before updating or deleting, and report the new totals afterwards.
